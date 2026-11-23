@@ -636,6 +636,12 @@ and `renderer.copyToClipboardOSC52()` writes it.
 - **The badge is absolute, not flex** (`position: "absolute"`, `top`/`right`), so
   showing it cannot resize a pane. It is the app root's last child so it paints
   over the panes; `tests/copy-selection.test.ts` asserts both.
+- **The selection's colours are the theme's, set once on the renderer.**
+  `App` calls `renderer.setSelectionColors(colors.selectionBg, colors.selectionFg)`
+  (OpenTUI 0.9.8's renderer-level default) instead of setting `selectionBg`/
+  `selectionFg` on every text renderable. Unset, a selection inverts the cells,
+  so its result belongs to the terminal's scheme rather than to us. The test reads
+  the painted cells and asserts slots 12 (bar) and 15 (text).
 - `onSelection` skips a zero-width selection, so a plain click copies nothing.
 - The badge's hide timer is cleared in `Toast.dispose()` from `quit`/`destroy`;
   a timer firing after `renderer.destroy()` would write to a dead tree.
@@ -681,16 +687,20 @@ test renderer + panel + simulated key, iterated with `bun test`); PTY runs are
 ## Environment
 
 - Windows 11 Pro (current versions), Windows Terminal (PowerShell 7).
-- Bun 1.4.4, Node 24.x. (Bun moves fast; check `bun --version` against
+- Bun 1.4.5, Node 24.x. (Bun moves fast; check `bun --version` against
   `winget upgrade --id Oven-sh.Bun` — the winget manifest lags a new release by
   a day or two, so don't force it with `bun upgrade`, which desyncs the winget
   record.)
-- `@opentui/core` 0.8.4, pinned exactly. Moving it is its own change, not a
+- `@opentui/core` 0.9.8, pinned exactly. Moving it is its own change, not a
   drive-by: 0.8 rewrote `ScrollBox` as native state (its `content`/`viewport` are
   facades, not renderables), changed hit testing, and made partial repaints the
-  point. Re-verify with `bun test`, `scripts/pty-check.ts`,
-  `scripts/overlay-check.ts`, then `bun run build:exe` +
-  `scripts/pty-exe-check.ts` + `scripts/overlay-exe-check.ts`.
+  point; 0.9 removed the declarative vnode layer (`h()`, `vstyles`, the `Box()`/
+  `Text()` factories — we never used it), always uses the native stdin parser,
+  rewrote Markdown on a native engine (also unused), and changed equal-`zIndex`
+  siblings to paint in child order instead of insertion order. Re-verify with
+  `bun test`, `scripts/pty-check.ts`, `scripts/overlay-check.ts`, then
+  `bun run build:exe` + `scripts/pty-exe-check.ts` +
+  `scripts/overlay-exe-check.ts`.
 - Package managers present: `npm`, `winget`, `bun`, `uv`. **No** scoop/choco/
   pipx/cargo/go/gem.
 - `~/.local/bin` is on PATH (uv Python shims, the old `updater.exe`, and now

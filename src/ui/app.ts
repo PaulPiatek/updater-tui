@@ -192,6 +192,12 @@ export class App {
       this.resolveDone = resolve;
     });
 
+    // Selection colours are named once, on the renderer (OpenTUI 0.9.8), rather
+    // than on every text renderable. Left unset, a selection inverts the cells —
+    // the one piece of the drawing whose result the terminal's scheme decides,
+    // so the same drag read differently on light and dark schemes.
+    renderer.setSelectionColors(colors.selectionBg, colors.selectionFg);
+
     this.root = new BoxRenderable(renderer, {
       flexDirection: "column",
       width: "100%",

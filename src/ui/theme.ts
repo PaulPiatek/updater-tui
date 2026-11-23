@@ -37,7 +37,11 @@ export const colors = {
   /** `SGR 49` — the terminal's own background, i.e. an invisible scroll track. */
   scrollTrack: RGBA.defaultBackground(),
   text: RGBA.fromIndex(7),
-  /** The active row: an accent bar, with the brightest slot for its text. */
+  /**
+   * Selection: the active row's bar, and the renderer's text-selection colours
+   * (`setSelectionColors` in `App`). "The brightest slot for its text" applies to
+   * both, so a selected line reads like a selected row.
+   */
   selectionBg: RGBA.fromIndex(12),
   selectionFg: RGBA.fromIndex(15),
 } as const;
