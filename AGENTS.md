@@ -691,7 +691,7 @@ test renderer + panel + simulated key, iterated with `bun test`); PTY runs are
   `winget upgrade --id Oven-sh.Bun` — the winget manifest lags a new release by
   a day or two, so don't force it with `bun upgrade`, which desyncs the winget
   record.)
-- `@opentui/core` 0.9.8, pinned exactly. Moving it is its own change, not a
+- `@opentui/core` 0.9.9, pinned exactly. Moving it is its own change, not a
   drive-by: 0.8 rewrote `ScrollBox` as native state (its `content`/`viewport` are
   facades, not renderables), changed hit testing, and made partial repaints the
   point; 0.9 removed the declarative vnode layer (`h()`, `vstyles`, the `Box()`/
