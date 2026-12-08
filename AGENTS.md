@@ -458,7 +458,7 @@ To ship a fresh binary:
 bun run build:exe && bun run install:exe
 ```
 
-`install:exe` copies `dist/updater-tui.exe` (~131 MB) to
+`install:exe` copies `dist/updater-tui.exe` (~125 MB) to
 `%USERPROFILE%\.local\bin\updater-tui.exe` (already on PATH), asking for
 confirmation; `--yes` skips the prompt. It stages to a `.new` file and renames,
 so re-installing over a running `updater-tui.exe` is safe.
@@ -691,7 +691,7 @@ test renderer + panel + simulated key, iterated with `bun test`); PTY runs are
   `winget upgrade --id Oven-sh.Bun` — the winget manifest lags a new release by
   a day or two, so don't force it with `bun upgrade`, which desyncs the winget
   record.)
-- `@opentui/core` 0.9.9, pinned exactly. Moving it is its own change, not a
+- `@opentui/core` 0.9.17, pinned exactly. Moving it is its own change, not a
   drive-by: 0.8 rewrote `ScrollBox` as native state (its `content`/`viewport` are
   facades, not renderables), changed hit testing, and made partial repaints the
   point; 0.9 removed the declarative vnode layer (`h()`, `vstyles`, the `Box()`/
@@ -701,6 +701,14 @@ test renderer + panel + simulated key, iterated with `bun test`); PTY runs are
   `bun test`, `scripts/pty-check.ts`, `scripts/overlay-check.ts`, then
   `bun run build:exe` + `scripts/pty-exe-check.ts` +
   `scripts/overlay-exe-check.ts`.
+
+  Not every move is a 0.8-scale event, though — read the release notes before
+  budgeting for one. 0.9.10 → 0.9.17 (six releases) touched nothing we use:
+  the SSH server (unused), Sixel/Kitty image drawing (unused), Wayland
+  clipboard writes (unused — we copy via OSC 52), zlib 1.4 inside the
+  statically-linked FFmpeg (no video/audio here), and a new slot-tree API
+  (additive). The rest was C-ABI internal reworks. `bun test` and `typecheck`
+  were clean untouched, and all five harnesses passed, with no source change.
 - Package managers present: `npm`, `winget`, `bun`, `uv`. **No** scoop/choco/
   pipx/cargo/go/gem.
 - `~/.local/bin` is on PATH (uv Python shims, the old `updater.exe`, and now

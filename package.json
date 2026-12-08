@@ -1,6 +1,6 @@
 {
   "name": "updater-tui",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "private": true,
   "type": "module",
   "bin": {
@@ -16,7 +16,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@opentui/core": "0.9.9"
+    "@opentui/core": "0.9.17"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
