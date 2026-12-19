@@ -26,8 +26,8 @@ export function windowsVersion(version: string): string {
 
 const args = [
   "bun",
-  "build",
-  "--compile",
+  "compile",
+  "--trim",
   "--target=bun-windows-x64",
   "--outfile=dist/updater-tui.exe",
   "--windows-icon=assets/icon.ico",

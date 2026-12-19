@@ -448,7 +448,7 @@ Keep these standards:
 - **Sources stay self-contained adapters**; the app knows nothing tool-specific.
 - **Tests mock `src/proc.ts`** — never hit the network or real package managers
   (except custom-source tests, which use local temp `.cmd` files).
-- Run `bun test` and `bun run typecheck` before committing.
+- Run `bun test`, `bun run typecheck` and `bun run lint` before committing.
 
 ### Building and installing
 
@@ -458,7 +458,14 @@ To ship a fresh binary:
 bun run build:exe && bun run install:exe
 ```
 
-`install:exe` copies `dist/updater-tui.exe` (~125 MB) to
+`build:exe` uses `bun compile --trim` (Bun 1.5's ahead-of-time compiler plus API
+trimming), not plain `bun build --compile`: on this repo that is ~104 MiB
+instead of ~171 MiB and `--version` starts in ~14 ms instead of ~40 ms. `bun
+compile` is experimental and emits warnings for `@opentui/core`'s dynamic
+requires/eval, but both exe harnesses pass; re-run them after any Bun/OpenTUI
+bump.
+
+`install:exe` copies `dist/updater-tui.exe` (~104 MiB) to
 `%USERPROFILE%\.local\bin\updater-tui.exe` (already on PATH), asking for
 confirmation; `--yes` skips the prompt. It stages to a `.new` file and renames,
 so re-installing over a running `updater-tui.exe` is safe.
@@ -687,11 +694,11 @@ test renderer + panel + simulated key, iterated with `bun test`); PTY runs are
 ## Environment
 
 - Windows 11 Pro (current versions), Windows Terminal (PowerShell 7).
-- Bun 1.4.5, Node 24.x. (Bun moves fast; check `bun --version` against
+- Bun 1.5.0, Node 24.x. (Bun moves fast; check `bun --version` against
   `winget upgrade --id Oven-sh.Bun` — the winget manifest lags a new release by
   a day or two, so don't force it with `bun upgrade`, which desyncs the winget
   record.)
-- `@opentui/core` 0.9.17, pinned exactly. Moving it is its own change, not a
+- `@opentui/core` 0.9.19, pinned exactly. Moving it is its own change, not a
   drive-by: 0.8 rewrote `ScrollBox` as native state (its `content`/`viewport` are
   facades, not renderables), changed hit testing, and made partial repaints the
   point; 0.9 removed the declarative vnode layer (`h()`, `vstyles`, the `Box()`/
@@ -709,6 +716,14 @@ test renderer + panel + simulated key, iterated with `bun test`); PTY runs are
   statically-linked FFmpeg (no video/audio here), and a new slot-tree API
   (additive). The rest was C-ABI internal reworks. `bun test` and `typecheck`
   were clean untouched, and all five harnesses passed, with no source change.
+
+  0.9.17 → 0.9.19 (two releases) also needed no source change, with the same
+  verification. Worth knowing: inside a `ScrollBox`, `height: "100%"` now
+  resolves against the content, not the viewport (0.9.18) — we have no
+  percent heights inside one. Focus reports are always enabled (0.9.18);
+  `EmbeddedTerminalRenderable.setDefaultColors()` and per-side border
+  style/color are additive (0.9.19); OSC 52 clipboard writes now end with BEL
+  (0.9.19).
 - Package managers present: `npm`, `winget`, `bun`, `uv`. **No** scoop/choco/
   pipx/cargo/go/gem.
 - `~/.local/bin` is on PATH (uv Python shims, the old `updater.exe`, and now

@@ -540,7 +540,7 @@ export class App {
     const text = selection.getSelectedText();
     if (text.trim() === "") return;
 
-    let copied = false;
+    let copied: boolean;
     try {
       copied = this.renderer.copyToClipboardOSC52(text);
     } catch {

@@ -1,6 +1,6 @@
 {
   "name": "updater-tui",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "private": true,
   "type": "module",
   "bin": {
@@ -9,17 +9,17 @@
   "scripts": {
     "start": "bun run src/index.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script",
+    "lint": "bun lint --no-script",
     "icon": "bun run scripts/make-icon.ts",
     "build:exe": "bun run scripts/build-exe.ts",
     "install:exe": "bun run scripts/install.ts"
   },
   "license": "MIT",
   "dependencies": {
-    "@opentui/core": "0.9.17"
+    "@opentui/core": "0.9.19"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
-    "typescript": "7.0.2"
+    "@types/bun": "1.5.0"
   }
 }

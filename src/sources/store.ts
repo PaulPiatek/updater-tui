@@ -142,7 +142,6 @@ export function parseStoreUpdates(
   let stateIndex = -1;
   let tables = 0;
   let headerRow: number | null = null;
-  let lineIndex = 0;
   let continuations = 0;
   let skippedUpToDate = 0;
 
@@ -192,7 +191,6 @@ export function parseStoreUpdates(
   };
 
   for (const [index, rawLine] of lines.entries()) {
-    lineIndex = index;
     const line = rawLine.trim();
     if (!line.startsWith("│")) continue;
     if (stats) stats.tableLines++;
@@ -201,7 +199,7 @@ export function parseStoreUpdates(
     if (cells.some((value) => NAME_HEADERS.includes(value.toLowerCase()))) {
       emit();
       tables++;
-      headerRow = lineIndex + 1;
+      headerRow = index + 1;
       header = cells;
       rows = [];
       const column = (names: string[]): number =>
