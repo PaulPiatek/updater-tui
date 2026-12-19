@@ -18,7 +18,7 @@ import {
   type RGBA,
   type Selection,
 } from "@opentui/core";
-import type { UpgradeResult } from "../types";
+import type { HostProcessResult, UpgradeResult } from "../types";
 import {
   applyGroup,
   discover,
@@ -477,22 +477,26 @@ export class App {
   private hostProcess(
     argv: string[],
     options: { cwd?: string; title?: string },
-  ): Promise<number> {
+  ): Promise<HostProcessResult> {
     log("ui.hostProcess.open", {
       phase: "overlay",
       argv,
       cwd: options.cwd ?? null,
       title: options.title,
     });
-    return new Promise<number>((resolve) => {
+    return new Promise<HostProcessResult>((resolve) => {
       // The overlay calls back when it closes — after the child has exited or
       // the user pressed a reserved key — so the exit code is final by then.
       const overlay = new TerminalOverlay(this.renderer, () => {
         this.activeOverlay = null;
         // The other half of the pair: open → resolve is what proves the app got
         // control back from a hosted script.
-        log("ui.hostProcess.resolve", { phase: "overlay", exitCode: overlay.exitCode });
-        resolve(overlay.exitCode);
+        log("ui.hostProcess.resolve", {
+          phase: "overlay",
+          exitCode: overlay.exitCode,
+          outputChars: overlay.output.length,
+        });
+        resolve({ code: overlay.exitCode, output: overlay.output });
       });
       this.activeOverlay = overlay;
       void overlay.run(argv, options);

@@ -42,6 +42,13 @@ export type OverlayCloseReason =
 /** How long the exit status stays on screen before the overlay closes. */
 const CLOSE_DELAY_MS = 700;
 
+/**
+ * How much of the pty stream is kept for marker parsing (see custom.ts).
+ * Bounded so a chatty script can't grow memory; a marker is printed near the
+ * end, so keeping the tail is enough.
+ */
+const MAX_TEE_CHARS = 64 * 1024;
+
 export interface HostProcessOptions {
   cwd?: string;
   title?: string;
@@ -58,6 +65,13 @@ export class TerminalOverlay {
   private closed = false;
   /** The child's exit code once it has finished (0 until then). */
   exitCode = 0;
+  /**
+   * Bounded tail of everything the pty emitted (ANSI and all), kept so the
+   * source can parse an optional `[updater]` report line after exit. This is a
+   * tee: the panel still receives every byte unchanged.
+   */
+  output = "";
+  private decoder: TextDecoder | null = null;
   private startedAt = 0;
 
   constructor(
@@ -134,6 +148,8 @@ export class TerminalOverlay {
   /** Runs `argv` on a pty, hosted in the overlay. Resolves with the exit code. */
   async run(argv: string[], options: HostProcessOptions = {}): Promise<number> {
     this.startedAt = performance.now();
+    this.output = "";
+    this.decoder = new TextDecoder();
     log("overlay.open", {
       phase: "overlay",
       argv,
@@ -178,6 +194,7 @@ export class TerminalOverlay {
           data: (_terminal: unknown, bytes?: Uint8Array) => {
             const chunk = bytes ?? (_terminal as Uint8Array);
             procLog.push("out", chunk);
+            this.tee(chunk);
             this.panel?.write(chunk);
           },
         },
@@ -215,6 +232,10 @@ export class TerminalOverlay {
 
     const code = await proc.exited;
     procLog.exited(code, proc.signalCode ?? null);
+    if (this.decoder) {
+      this.output = (this.output + this.decoder.decode()).slice(-MAX_TEE_CHARS);
+      this.decoder = null;
+    }
     this.exitCode = code;
     if (!this.closed) {
       try {
@@ -227,6 +248,13 @@ export class TerminalOverlay {
     }
     this.close("exited");
     return code;
+  }
+
+  /** Appends decoded bytes to the tee, keeping only the newest MAX_TEE_CHARS. */
+  private tee(bytes: Uint8Array): void {
+    if (!this.decoder) return;
+    const text = this.decoder.decode(bytes, { stream: true });
+    if (text) this.output = (this.output + text).slice(-MAX_TEE_CHARS);
   }
 
   /**

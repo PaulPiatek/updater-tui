@@ -57,12 +57,24 @@ export interface UpgradeResult {
   rebootRequired?: boolean;
 }
 
+/** What a hosted process reports back once it exits. */
+export interface HostProcessResult {
+  /** The child's exit code. */
+  code: number;
+  /**
+   * A bounded tail of the output the host captured (for the overlay, a tee of
+   * the pty stream). Absent when the host has no way to capture it.
+   */
+  output?: string;
+}
+
 export interface UpgradeOptions {
   /** When true, report the command without executing it. */
   dryRun: boolean;
   /**
    * Host an interactive process *inside the app* (overlay + PTY) instead of
-   * running it directly. Returns the child's exit code once it finishes.
+   * running it directly. Resolves with the child's exit code and any output
+   * the host tee'd once it finishes.
    *
    * The app owns the overlay, the pty and the reserved keys; the source still
    * owns the argv. When this is absent (headless, `--dry-run`, tests) the source
@@ -71,7 +83,7 @@ export interface UpgradeOptions {
   hostProcess?: (
     argv: string[],
     options: { cwd?: string; title?: string },
-  ) => Promise<number>;
+  ) => Promise<HostProcessResult>;
 }
 
 /**

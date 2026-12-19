@@ -128,6 +128,43 @@ is absent (headless, `--dry-run`, tests) the source runs the process itself via
 `proc.run`, inheriting the terminal only when stdin is a TTY — see rule 2 for why
 that matters.
 
+### Optional stdout report: `[updater]` marker
+
+A custom script can report what it did by printing one line (no config change,
+no extra invocation). The overlay tees a bounded UTF-8 tail of the pty stream
+(`TerminalOverlay.output`), `hostProcess` returns `{ code, output }`, and
+`custom.ts` parses the **last** `[updater]` marker with ANSI sequences stripped
+and whitespace/wrap tolerant. Captured headless runs parse `stdout` the same
+way; an inherited console run has no captured stdout and reports no version.
+
+```
+[updater] updated                     # updated, versions unknown
+[updater] updated 1.25.0              # updated to a version
+[updater] updated 1.24.0 -> 1.25.0    # both versions (`→` works too)
+[updater] current                     # nothing to do, versions unknown
+[updater] current 1.25.0              # already at this version
+[updater] error download failed (404) # failure with a message
+```
+
+- **Every form starts with a keyword** (`updated` / `current` / `error`); a
+  bare `[updater] 1.24.0 -> 1.25.0` is not a marker.
+- **Versions are optional** — a script that can't read versions can just print
+  `updated` / `current`.
+- **No JSON** for this marker: simple print statements are the point. (JSON is
+  reserved for the separate noninteractive `checkArgs`/`updateArgs` idea,
+  should it be built.)
+- **Verdicts:** exit ≠ 0 is always failure; a final `error` marker also fails on
+  exit 0; a success marker never rescues a non-zero exit; a missing/invalid
+  marker leaves today's behavior (exit code only). A marker is only honoured if
+  printed last-ish (the error message takes the rest of the stream, collapsed,
+  capped at 300 chars), so print it at the end.
+- **Display:** the result copy drops the path hint and shows `from → to` /
+  `to` / version label (`script → to` when `from` is unknown), or the labels
+  `updated` / `up to date` for versionless reports. The picker item is
+  untouched. Failures show the marker message instead of `exit code N`.
+- Logged as `custom.result` (`marker:false` / `status` / `from` / `to` /
+  `version` / `message`) for "why didn't my version show?".
+
 A script does **not** need a trailing `pause` — but it may keep one to let the
 user read the output. Any such pause must be guarded so a piped or scripted run
 can't block (the same rule as `scripts/install.ts`):
