@@ -520,7 +520,7 @@ export class App {
       result.ok ? "info" : "warn",
     );
     if (result.ok) {
-      this.output.push("good", `${result.item.name}  ${lockedHint(result.item)}`);
+      this.output.push("good", `${result.item.name} ${lockedHint(result.item)}`);
     } else {
       this.output.push(
         "bad",

@@ -88,7 +88,7 @@ export async function runHeadless(opts: HeadlessOptions): Promise<number> {
     for (const result of results) {
       if (result.ok) {
         ok++;
-        out(`✔ ${result.item.name}  ${lockedHint(result.item)}`);
+        out(`✔ ${result.item.name} ${lockedHint(result.item)}`);
       } else {
         failed++;
         failures.push(result.item);
