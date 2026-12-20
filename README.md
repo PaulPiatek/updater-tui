@@ -42,9 +42,16 @@ basis and left the pane a fixed size while the terminal grew. See `AGENTS.md`.
 Pinned and unavailable items are shown **locked** (greyed, `[-]`) and can't be
 selected. Ignored items never appear.
 
+**Selecting text with the mouse copies it.** Drag across text in either pane and
+it is copied via OSC 52 — no child process or host clipboard, and it works over
+SSH (Windows Terminal has honoured OSC 52 since v1.2). A small `✔ Copied` badge
+flashes in the top-right corner; if the terminal refuses the sequence it shows
+`⚠ Copy failed` instead. A plain click copies nothing. Selection colours come
+from the terminal palette.
+
 ## Requirements
 
-- [Bun](https://bun.sh) 1.4+ to run from source.
+- [Bun](https://bun.sh) 1.5+ to run from source.
 - The tools for whichever sources you use: `npm`, `winget`, PowerShell, and
   the Windows 11 Store CLI (`store`, shipped with the Microsoft Store app).
 - The standalone `.exe` needs none of these to *run* — only the tools used by the
@@ -178,6 +185,37 @@ if ($Host.UI.RawUI -and -not [Console]::IsInputRedirected) {
 }
 ```
 
+### Reporting a script's result
+
+A script can optionally report what it did by printing one `[updater]` line on
+stdout — no config change and no extra invocation:
+
+```
+[updater] updated                     # updated, versions unknown
+[updater] updated 1.25.0              # updated to this version
+[updater] updated 1.24.0 -> 1.25.0    # from → to (a Unicode arrow → also works)
+[updater] current                     # nothing to do, versions unknown
+[updater] current 1.25.0              # already at this version
+[updater] error download failed (404) # failure with a message
+```
+
+- Every form starts with a keyword (`updated`, `current` or `error`).
+- Versions are optional, so a script that can't read them can still say
+  `updated` / `current`.
+- The **last** marker in the output wins; print it at the end. ANSI escape
+  sequences and wrapped lines are tolerated. An `error` message takes the rest
+  of the output (whitespace collapsed, capped at 300 chars).
+- Verdicts: a non-zero exit is always a failure, and a final `error` marker also
+  fails on exit `0`; a success marker never rescues a non-zero exit. With no
+  marker (or an invalid one) the exit code decides, as before.
+- The result line shows what the marker reported (`from → to`, `version`, or the
+  labels `updated` / `up to date`) and failures show the marker's message
+  instead of `exit code N`. The picker row is unchanged.
+- It works in the overlay (a bounded tee of the pty output is parsed) and in
+  captured headless runs (piped `--yes`, `--dry-run`). An inherited console run
+  has no captured stdout, so it reports by exit code only. The diagnostic log
+  records `custom.result`.
+
 Use `interpreter` for types Windows can't execute directly (e.g. `.py` with no
 file association). A missing executable is shown locked (`· not found`).
 
@@ -210,7 +248,8 @@ bun run typecheck
 | ------------- | ------------------------------ | ------------------------------------------------------------- |
 | `start`       | `bun run src/index.ts`         | Run the TUI from source.                                      |
 | `test`        | `bun test`                     | Unit + frame tests.                                           |
-| `typecheck`   | `tsc --noEmit`                 | Strict type check.                                            |
+| `typecheck`   | `bun check --no-script`        | Strict type check.                                            |
+| `lint`        | `bun lint --no-script`         | Lint.                                                         |
 | `icon`        | `bun run scripts/make-icon.ts` | Regenerate `assets/icon.ico` (drawn in code).                 |
 | `build:exe`   | `bun run scripts/build-exe.ts` | Build `dist/updater-tui.exe` (version from package.json).     |
 | `install:exe` | `bun run scripts/install.ts`   | Copy the exe to `~/.local/bin` (asks; `--yes` skips).         |
@@ -220,20 +259,25 @@ Interactive checks that need a real terminal (not part of `bun test`):
 ```sh
 bun run scripts/pty-check.ts       # drives the app over a PTY
 bun run scripts/pty-exe-check.ts   # drives the built exe over a PTY
+bun run scripts/overlay-check.ts   # drives the embedded terminal overlay
+bun run scripts/overlay-exe-check.ts  # drives the overlay in the exe
 ```
 
-**Always run `bun test` and `bun run typecheck` before committing.**
+**Always run `bun test`, `bun run typecheck` and `bun run lint` before
+committing.**
 
 ### Standalone executable
 
 ```sh
-bun run build:exe    # -> dist/updater-tui.exe (~93 MB)
+bun run build:exe    # -> dist/updater-tui.exe (~104 MiB)
 bun run install:exe  # -> %USERPROFILE%\.local\bin\updater-tui.exe (asks; --yes skips)
 ```
 
 The exe is fully featured: all sources, the TUI, and the elevated Windows Update
-batch work exactly as under `bun run start`. It is unsigned, so SmartScreen may
-warn on first run ("More info → Run anyway").
+batch work exactly as under `bun run start`. It is built with Bun 1.5's AOT
+`bun compile --trim` (about 104 MiB instead of ~171 MiB for the older
+`bun build --compile`). It is unsigned, so SmartScreen may warn on first run
+("More info → Run anyway").
 
 > The UI uses OpenTUI's **imperative core API** on purpose. The Solid/React
 > bindings work from source but **do not** in a compiled exe (reactivity never
@@ -257,6 +301,7 @@ src/
     checklist.ts    scrollable multi-select (OpenTUI primitives)
     output.ts       append-only status log pane
     overlay-terminal.ts  embedded terminal overlay for hosted scripts
+    toast.ts        copy-on-select badge (OSC 52)
     theme.ts        colours and text helpers
   sources/
     index.ts        registry (built-ins + config-driven custom)
@@ -270,6 +315,7 @@ scripts/
   install.ts        installs the built exe into ~/.local/bin
   pty-check.ts      drives the app over a PTY (manual)
   pty-exe-check.ts  drives the built exe over a PTY (manual)
+  overlay-check.ts  drives the embedded terminal overlay (manual)
   overlay-exe-check.ts  drives the embedded terminal overlay in the exe (manual)
 assets/
   icon.ico          app icon (generated)
@@ -312,9 +358,26 @@ Version / Date with **no target-version column**, so rows read
 captured (no-stdin) run it installs nothing, and the source never passes
 `--apply` while listing.
 
+Once an upgrade succeeds, the source runs `store installed --filter "<name>"`
+and fills the **target** version on the result's copy, so the output pane and
+headless line show `1.24.11321.0 → 1.25.2733.0`. It never guesses: a failed
+spawn, no or ambiguous match, or an unchanged version leave `→ update`.
+
 Updating the **Store itself** is the one case where the output cannot be
 trusted either: `store.exe` lives inside the package the update replaces, so
 the run stops at `Installing: 95%` and exits `1` with no success or error line.
 The update still applies (verified: `22608.1401.7.0` → `22609.1401.5.0`), so a
 non-zero run with no marker is confirmed with a check-only
-`store update <id>` — `already up to date` means it landed. See `AGENTS.md`.
+`store update <id>` — `already up to date` means it landed. The same probe also
+runs **while** an update is in flight (first at 60 s, then every 45 s): a
+hand-off deployment can be registered while the CLI sits at `Starting: 0%` and
+never exits, so the probe ends it and reports success. A probe that cannot
+spawn is retried briefly (the alias is unavailable while the Store is being
+replaced).
+
+Some items — notably Store-managed components such as **Store Experience
+Host** — are not catalogue products and cannot be updated per app. When
+`store update <key> --apply`'s update check fails (for any reason, not just a
+404), the source falls back to `store updates --filter "<name>" --apply` and
+polls the filtered list until the item disappears (up to 3 min). See `AGENTS.md`
+for the measurements and the exact verdict rules.

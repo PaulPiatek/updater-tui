@@ -485,6 +485,11 @@ Keep these standards:
 - **Sources stay self-contained adapters**; the app knows nothing tool-specific.
 - **Tests mock `src/proc.ts`** — never hit the network or real package managers
   (except custom-source tests, which use local temp `.cmd` files).
+- **Keep `README.md` in sync with user-visible changes** — new flags, keys,
+  config fields, script conventions, source behaviour, tooling/requirements and
+  build details belong in the README in the same commit as the change. AGENTS.md
+  holds implementation details and measurements; the README is what users read,
+  so don't leave a change documented only here.
 - Run `bun test`, `bun run typecheck` and `bun run lint` before committing.
 
 ### Building and installing
